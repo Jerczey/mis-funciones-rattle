@@ -1,0 +1,23 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bool use ltb, leb, eqb
+from native.List use length, get_elem?
+from std.Bool use cond
+from std.List use List
+from std.Path use ◌≡◌
+from RattleGenerated.Prelude use Some
+
+abbrev pub cuota_en : ℕ → ℕ → ℕ → ℕ
+cuota_en total n k = cond (ltb k n) (total / n) (total - total / n * (n - 1))
+
+abbrev pub restante : ℕ → ℕ → ℕ → ℕ
+restante total pagado pago =
+    cond (leb pago (total - pagado)) (total - pagado - pago) 0
+
+abbrev pub saldo_tras_cuotas : ℕ → ℕ → ℕ → ℕ
+saldo_tras_cuotas total n k =
+    cond (eqb k 0) total (cond (ltb k n) (total - total / n * k) 0)
+
+abbrev pub calendario_ok : ℕ → ℕ → List ℕ → Type 0
+calendario_ok total n xs =
+    (length xs ≡ n)
+        × ((i : ℕ) → i < n → get_elem? xs i ≡ Some (cuota_en total n (i + 1)))

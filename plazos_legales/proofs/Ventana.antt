@@ -1,0 +1,820 @@
+from Rattle.plazos_legales.specs use
+    cuenta_semana_fuel, algun_habil_fuel, habil_ord, fecha_de_ordinal, habil, fecha_valida, ordinal,
+    check_decada, check_resto, check_anio, check_mes, check_dia, misma_fecha, dias_del_mes,
+    claves_semana_fuel, es_semana_ord, todos_en, sin_repetir, clave_ord, en_lista,
+    check_ord_fuel, fin_de_semana, clave, check_clave_fuel, creciente, todos_mayores, borrar
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌%◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff, ltb, ltb-eq-true_iff
+from native.List use length
+from std.Bool use Bool, true, false, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+
+pub semana_0 : 10 ≤ cuenta_semana_fuel 0 16
+semana_0 = grind
+
+pub semana_1 : 10 ≤ cuenta_semana_fuel 1 16
+semana_1 = grind
+
+pub semana_2 : 10 ≤ cuenta_semana_fuel 2 16
+semana_2 = grind
+
+pub semana_3 : 10 ≤ cuenta_semana_fuel 3 16
+semana_3 = grind
+
+pub semana_4 : 10 ≤ cuenta_semana_fuel 4 16
+semana_4 = grind
+
+pub semana_5 : 10 ≤ cuenta_semana_fuel 5 16
+semana_5 = grind
+
+pub semana_6 : 10 ≤ cuenta_semana_fuel 6 16
+semana_6 = grind
+
+pub cuenta_mod7 : (start : ℕ) → cuenta_semana_fuel start 16 ≡ cuenta_semana_fuel (start % 7) 16
+cuenta_mod7 start = grind
+
+pub semana_16 : (start : ℕ) → 10 ≤ cuenta_semana_fuel start 16
+semana_16 start =
+    let same : cuenta_semana_fuel start 16 ≡ cuenta_semana_fuel (start % 7) 16 = cuenta_mod7 start in
+    let r = start % 7 in
+    rw same (pick r)
+    where
+    pick : (r : ℕ) → 10 ≤ cuenta_semana_fuel r 16
+    pick r = grind (semana_0, semana_1, semana_2, semana_3, semana_4, semana_5, semana_6, r < 7)
+
+pub decada_1970 : check_decada 1970 ≡ true
+decada_1970 = grind
+pub decada_1980 : check_decada 1980 ≡ true
+decada_1980 = grind
+pub decada_1990 : check_decada 1990 ≡ true
+decada_1990 = grind
+pub decada_2000 : check_decada 2000 ≡ true
+decada_2000 = grind
+pub decada_2010 : check_decada 2010 ≡ true
+decada_2010 = grind
+pub decada_2020 : check_decada 2020 ≡ true
+decada_2020 = grind
+pub decada_2030 : check_decada 2030 ≡ true
+decada_2030 = grind
+pub decada_2040 : check_decada 2040 ≡ true
+decada_2040 = grind
+pub decada_2050 : check_decada 2050 ≡ true
+decada_2050 = grind
+pub decada_2060 : check_decada 2060 ≡ true
+decada_2060 = grind
+pub decada_2070 : check_decada 2070 ≡ true
+decada_2070 = grind
+pub decada_2080 : check_decada 2080 ≡ true
+decada_2080 = grind
+pub decada_2090 : check_decada 2090 ≡ true
+decada_2090 = grind
+pub resto_2100 : check_resto ≡ true
+resto_2100 = grind
+
+pub and_left : (a b : Bool) → a && b ≡ true → a ≡ true
+and_left a b h = grind (h)
+
+pub and_right : (a b : Bool) → a && b ≡ true → b ≡ true
+and_right a b h = grind (h)
+
+pub misma_eq : (a b : ℕ × ℕ × ℕ) → misma_fecha a b ≡ true → a ≡ b
+misma_eq a b h = grind (h, eqb-eq-true_iff a.0 b.0, eqb-eq-true_iff a.1 b.1, eqb-eq-true_iff a.2 b.2)
+
+pub check_dia_head : (y m d fuel : ℕ) → check_dia y m d (suc fuel) ≡ true → misma_fecha (fecha_de_ordinal (ordinal y m d)) (y, m, d) ≡ true
+check_dia_head y m d fuel h = and_left _ _ h
+
+pub check_dia_tail : (y m d fuel : ℕ) → check_dia y m d (suc fuel) ≡ true → check_dia y m (d + 1) fuel ≡ true
+check_dia_tail y m d fuel h = and_right _ _ h
+
+pub check_dia_at : (y m start fuel k : ℕ) → check_dia y m start fuel ≡ true → k < fuel → misma_fecha (fecha_de_ordinal (ordinal y m (start + k))) (y, m, start + k) ≡ true
+check_dia_at y m start zero k _ hk = absurd (omega hk)
+check_dia_at y m start (suc fuel) zero ok hk =
+    let head = check_dia_head y m start fuel ok in
+    let z : start + 0 ≡ start = omega in
+    rw z head
+check_dia_at y m start (suc fuel) (suc k) ok hk =
+    let step = check_dia_at y m (start + 1) fuel k (check_dia_tail y m start fuel ok) (omega hk) in
+    let z : start + suc k ≡ (start + 1) + k = omega in
+    rw z step
+
+pub check_mes_head : (y m fuel : ℕ) → check_mes y m (suc fuel) ≡ true → check_dia y m 1 (dias_del_mes y m) ≡ true
+check_mes_head y m fuel h = and_left _ _ h
+
+pub check_mes_tail : (y m fuel : ℕ) → check_mes y m (suc fuel) ≡ true → check_mes y (m + 1) fuel ≡ true
+check_mes_tail y m fuel h = and_right _ _ h
+
+pub check_mes_at : (y start fuel k d : ℕ) → check_mes y start fuel ≡ true → k < fuel → 1 ≤ d → d ≤ dias_del_mes y (start + k) → misma_fecha (fecha_de_ordinal (ordinal y (start + k) d)) (y, start + k, d) ≡ true
+check_mes_at y start zero k d _ hk _ _ = absurd (omega hk)
+check_mes_at y start (suc fuel) zero d ok hk hd1 hd2 =
+    let z : start + 0 ≡ start = omega in
+    let hd2' : d ≤ dias_del_mes y start = subst (λ s. d ≤ dias_del_mes y s) z hd2 in
+    let in_range : d - 1 < dias_del_mes y start = omega (hd1, hd2') in
+    let hit = check_dia_at y start 1 (dias_del_mes y start) (d - 1) (check_mes_head y start fuel ok) in_range in
+    let e : 1 + (d - 1) ≡ d = omega hd1 in
+    let hit_d = subst (λ t. misma_fecha (fecha_de_ordinal (ordinal y start t)) (y, start, t) ≡ true) e hit in
+    subst (λ s. misma_fecha (fecha_de_ordinal (ordinal y s d)) (y, s, d) ≡ true) (sym z) hit_d
+check_mes_at y start (suc fuel) (suc k) d ok hk hd1 hd2 =
+    let z : start + suc k ≡ (start + 1) + k = omega in
+    let hk' : k < fuel = omega hk in
+    let hd2' : d ≤ dias_del_mes y ((start + 1) + k) = subst (λ s. d ≤ dias_del_mes y s) z hd2 in
+    let step = check_mes_at y (start + 1) fuel k d (check_mes_tail y start fuel ok) hk' hd1 hd2' in
+    subst (λ s. misma_fecha (fecha_de_ordinal (ordinal y s d)) (y, s, d) ≡ true) (sym z) step
+
+pub check_anio_head : (y fuel : ℕ) → check_anio y (suc fuel) ≡ true → check_mes y 1 12 ≡ true
+check_anio_head y fuel h = and_left _ _ h
+
+pub check_anio_tail : (y fuel : ℕ) → check_anio y (suc fuel) ≡ true → check_anio (y + 1) fuel ≡ true
+check_anio_tail y fuel h = and_right _ _ h
+
+pub check_anio_at : (start fuel k m d : ℕ) → check_anio start fuel ≡ true → k < fuel → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes (start + k) m → misma_fecha (fecha_de_ordinal (ordinal (start + k) m d)) (start + k, m, d) ≡ true
+check_anio_at start zero k m d _ hk _ _ _ _ = absurd (omega hk)
+check_anio_at start (suc fuel) zero m d ok hk hm1 hm2 hd1 hd2 =
+    let z : start + 0 ≡ start = omega in
+    let in_range : m - 1 < 12 = omega (hm1, hm2) in
+    let hd2' : d ≤ dias_del_mes start m = subst (λ s. d ≤ dias_del_mes s m) z hd2 in
+    let e : 1 + (m - 1) ≡ m = omega hm1 in
+    let hd2'' : d ≤ dias_del_mes start (1 + (m - 1)) = subst (λ t. d ≤ dias_del_mes start t) (sym e) hd2' in
+    let hit = check_mes_at start 1 12 (m - 1) d (check_anio_head start fuel ok) in_range hd1 hd2'' in
+    let hit_m = subst (λ t. misma_fecha (fecha_de_ordinal (ordinal start t d)) (start, t, d) ≡ true) e hit in
+    subst (λ s. misma_fecha (fecha_de_ordinal (ordinal s m d)) (s, m, d) ≡ true) (sym z) hit_m
+check_anio_at start (suc fuel) (suc k) m d ok hk hm1 hm2 hd1 hd2 =
+    let z : start + suc k ≡ (start + 1) + k = omega in
+    let hk' : k < fuel = omega hk in
+    let hd2' : d ≤ dias_del_mes ((start + 1) + k) m = subst (λ s. d ≤ dias_del_mes s m) z hd2 in
+    let step = check_anio_at (start + 1) fuel k m d (check_anio_tail start fuel ok) hk' hm1 hm2 hd1 hd2' in
+    subst (λ s. misma_fecha (fecha_de_ordinal (ordinal s m d)) (s, m, d) ≡ true) (sym z) step
+
+pub roundtrip_en : (base fuel y m d : ℕ) → check_anio base fuel ≡ true → base ≤ y → y < base + fuel → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+roundtrip_en base fuel y m d ok lo hi hm1 hm2 hd1 hd2 =
+    let k : ℕ = y - base in
+    let hk : k < fuel = omega (lo, hi) in
+    let yk : base + k ≡ y = omega lo in
+    let hd2' : d ≤ dias_del_mes (base + k) m = subst (λ s. d ≤ dias_del_mes s m) (sym yk) hd2 in
+    let hit = check_anio_at base fuel k m d ok hk hm1 hm2 hd1 hd2' in
+    let hit_y = subst (λ s. misma_fecha (fecha_de_ordinal (ordinal s m d)) (s, m, d) ≡ true) yk hit in
+    misma_eq _ _ hit_y
+
+pub bounds_of_valid : (y m d : ℕ) → fecha_valida y m d ≡ true → (1970 ≤ y) × (y ≤ 2100) × (1 ≤ m) × (m ≤ 12) × (1 ≤ d) × (d ≤ dias_del_mes y m)
+bounds_of_valid y m d h = grind (h)
+
+pub pick13 : (y m d : ℕ) → 2090 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick13 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2100) ⊎ (2100 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2090 10 y m d decada_2090 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr last ↦
+        let y2100 : 2100 ≤ y = omega (last, hy1) in
+        let yhi : y < 2101 = omega hy1 in
+        roundtrip_en 2100 1 y m d resto_2100 y2100 yhi hm0 hm1 hd0 hd1
+    ]
+
+pub pick12 : (y m d : ℕ) → 2080 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick12 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2090) ⊎ (2090 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2080 10 y m d decada_2080 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick13 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick11 : (y m d : ℕ) → 2070 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick11 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2080) ⊎ (2080 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2070 10 y m d decada_2070 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick12 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick10 : (y m d : ℕ) → 2060 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick10 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2070) ⊎ (2070 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2060 10 y m d decada_2060 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick11 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick9 : (y m d : ℕ) → 2050 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick9 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2060) ⊎ (2060 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2050 10 y m d decada_2050 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick10 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick8 : (y m d : ℕ) → 2040 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick8 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2050) ⊎ (2050 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2040 10 y m d decada_2040 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick9 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick7 : (y m d : ℕ) → 2030 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick7 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2040) ⊎ (2040 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2030 10 y m d decada_2030 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick8 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick6 : (y m d : ℕ) → 2020 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick6 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2030) ⊎ (2030 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2020 10 y m d decada_2020 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick7 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick5 : (y m d : ℕ) → 2010 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick5 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2020) ⊎ (2020 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2010 10 y m d decada_2010 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick6 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick4 : (y m d : ℕ) → 2000 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick4 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2010) ⊎ (2010 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 2000 10 y m d decada_2000 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick5 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick3 : (y m d : ℕ) → 1990 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick3 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 2000) ⊎ (2000 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 1990 10 y m d decada_1990 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick4 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick2 : (y m d : ℕ) → 1980 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick2 y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 1990) ⊎ (1990 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 1980 10 y m d decada_1980 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick3 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub pick : (y m d : ℕ) → 1970 ≤ y → y ≤ 2100 → 1 ≤ m → m ≤ 12 → 1 ≤ d → d ≤ dias_del_mes y m → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+pick y m d hy0 hy1 hm0 hm1 hd0 hd1 =
+    let c : (y < 1980) ⊎ (1980 ≤ y) = omega in
+    elim c [
+        inl before ↦ roundtrip_en 1970 10 y m d decada_1970 hy0 (omega before) hm0 hm1 hd0 hd1
+      | inr later ↦ pick2 y m d later hy1 hm0 hm1 hd0 hd1
+    ]
+
+pub roundtrip : (y m d : ℕ) → fecha_valida y m d ≡ true → fecha_de_ordinal (ordinal y m d) ≡ (y, m, d)
+roundtrip y m d h =
+    let b = bounds_of_valid y m d h in
+    pick y m d b.0 b.1 b.2 b.3 b.4 b.5
+
+pub habil_ord_ok : (y m d : ℕ) (fs : List ℕ) → fecha_valida y m d ≡ true → habil_ord (ordinal y m d) fs ≡ habil y m d fs
+unfolding habil_ord
+habil_ord_ok y m d fs h =
+    let rt = roundtrip y m d h in
+    rw rt refl
+
+pub claves_len : (start k : ℕ) → length (claves_semana_fuel start k) ≡ cuenta_semana_fuel start k
+unfolding claves_semana_fuel cuenta_semana_fuel es_semana_ord
+claves_len start zero = refl
+claves_len start (suc k) =
+    let ih = claves_len (start + 1) k in
+    let c : es_semana_ord (start + 1) ≡ true ⊎ es_semana_ord (start + 1) ≡ false = grind in
+    elim c [
+        inl hit ↦
+            let step : length (claves_semana_fuel start (suc k)) ≡ suc (cuenta_semana_fuel (start + 1) k) = rw (hit, ih) refl in
+            let suc_eq : suc (cuenta_semana_fuel (start + 1) k) ≡ 1 + cuenta_semana_fuel (start + 1) k = omega in
+            let unfolded : cuenta_semana_fuel start (suc k) ≡ 1 + cuenta_semana_fuel (start + 1) k = rw hit refl in
+            (step ∙ suc_eq) ∙ sym unfolded
+      | inr miss ↦
+            let step : length (claves_semana_fuel start (suc k)) ≡ cuenta_semana_fuel (start + 1) k = rw (miss, ih) refl in
+            let unfolded : cuenta_semana_fuel start (suc k) ≡ 0 + cuenta_semana_fuel (start + 1) k = rw miss refl in
+            let zero_add : 0 + cuenta_semana_fuel (start + 1) k ≡ cuenta_semana_fuel (start + 1) k = omega in
+            step ∙ sym (unfolded ∙ zero_add)
+    ]
+
+pub claves_16_len : (start : ℕ) → 10 ≤ length (claves_semana_fuel start 16)
+claves_16_len start =
+    let eq = claves_len start 16 in
+    let ge = semana_16 start in
+    rw eq ge
+
+pub ventana_vacia : algun_habil_fuel 0 16 [] ≡ true
+ventana_vacia = grind
+
+pub ord_0 : check_ord_fuel 0 4000 ≡ true
+ord_0 = grind steps 12800000
+pub ord_1 : check_ord_fuel 4000 4000 ≡ true
+ord_1 = grind steps 12800000
+pub ord_2 : check_ord_fuel 8000 4000 ≡ true
+ord_2 = grind steps 12800000
+pub ord_3 : check_ord_fuel 12000 4000 ≡ true
+ord_3 = grind steps 12800000
+pub ord_4 : check_ord_fuel 16000 4000 ≡ true
+ord_4 = grind steps 12800000
+pub ord_5 : check_ord_fuel 20000 4000 ≡ true
+ord_5 = grind steps 12800000
+pub ord_6 : check_ord_fuel 24000 4000 ≡ true
+ord_6 = grind steps 12800000
+pub ord_7 : check_ord_fuel 28000 4000 ≡ true
+ord_7 = grind steps 12800000
+pub ord_8 : check_ord_fuel 32000 4000 ≡ true
+ord_8 = grind steps 12800000
+pub ord_9 : check_ord_fuel 36000 4000 ≡ true
+ord_9 = grind steps 12800000
+pub ord_10 : check_ord_fuel 40000 4000 ≡ true
+ord_10 = grind steps 12800000
+pub ord_11 : check_ord_fuel 44000 3847 ≡ true
+ord_11 = grind steps 12800000
+
+pub check_ord_head : (ord fuel : ℕ) → check_ord_fuel ord (suc fuel) ≡ true → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+unfolding check_ord_fuel
+check_ord_head ord fuel h =
+    let both = and_left _ _ h in
+    let hv : fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true = and_left _ _ both in
+    let ho : eqb (ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2) ord ≡ true = and_right _ _ both in
+    let eqo : ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord = (eqb-eq-true_iff _ _).0 ho in
+    (hv, eqo)
+
+pub check_ord_tail : (ord fuel : ℕ) → check_ord_fuel ord (suc fuel) ≡ true → check_ord_fuel (ord + 1) fuel ≡ true
+unfolding check_ord_fuel
+check_ord_tail ord fuel h = and_right _ _ h
+
+pub check_ord_at : (base fuel k : ℕ) → check_ord_fuel base fuel ≡ true → k < fuel → fecha_valida (fecha_de_ordinal (base + k)).0 (fecha_de_ordinal (base + k)).1 (fecha_de_ordinal (base + k)).2 ≡ true × ordinal (fecha_de_ordinal (base + k)).0 (fecha_de_ordinal (base + k)).1 (fecha_de_ordinal (base + k)).2 ≡ base + k
+check_ord_at base zero k _ hk = absurd (omega hk)
+check_ord_at base (suc fuel) zero ok hk =
+    let z : base + 0 ≡ base = omega in
+    let head = check_ord_head base fuel ok in
+    subst (λ o. fecha_valida (fecha_de_ordinal o).0 (fecha_de_ordinal o).1 (fecha_de_ordinal o).2 ≡ true × ordinal (fecha_de_ordinal o).0 (fecha_de_ordinal o).1 (fecha_de_ordinal o).2 ≡ o) (sym z) head
+check_ord_at base (suc fuel) (suc k) ok hk =
+    let z : base + suc k ≡ (base + 1) + k = omega in
+    let hk' : k < fuel = omega hk in
+    let step = check_ord_at (base + 1) fuel k (check_ord_tail base fuel ok) hk' in
+    subst (λ o. fecha_valida (fecha_de_ordinal o).0 (fecha_de_ordinal o).1 (fecha_de_ordinal o).2 ≡ true × ordinal (fecha_de_ordinal o).0 (fecha_de_ordinal o).1 (fecha_de_ordinal o).2 ≡ o) (sym z) step
+
+pub ord_info_en : (base fuel ord : ℕ) → check_ord_fuel base fuel ≡ true → base ≤ ord → ord < base + fuel → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_info_en base fuel ord ok lo hi =
+    let k = ord - base in
+    let hk : k < fuel = omega (lo, hi) in
+    let eq : base + k ≡ ord = omega lo in
+    let hit = check_ord_at base fuel k ok hk in
+    subst (λ o. fecha_valida (fecha_de_ordinal o).0 (fecha_de_ordinal o).1 (fecha_de_ordinal o).2 ≡ true × ordinal (fecha_de_ordinal o).0 (fecha_de_ordinal o).1 (fecha_de_ordinal o).2 ≡ o) eq hit
+
+
+
+
+pub ord_pick11 : (ord : ℕ) → 44000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick11 ord lo hi =
+    let hi' : ord < 47847 = omega hi in
+    ord_info_en 44000 3847 ord ord_11 lo hi'
+
+pub ord_pick10 : (ord : ℕ) → 40000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick10 ord lo hi =
+    let c : (ord < 44000) ⊎ (44000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 40000 4000 ord ord_10 lo (omega before)
+      | inr later ↦ ord_pick11 ord later hi
+    ]
+
+pub ord_pick9 : (ord : ℕ) → 36000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick9 ord lo hi =
+    let c : (ord < 40000) ⊎ (40000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 36000 4000 ord ord_9 lo (omega before)
+      | inr later ↦ ord_pick10 ord later hi
+    ]
+
+pub ord_pick8 : (ord : ℕ) → 32000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick8 ord lo hi =
+    let c : (ord < 36000) ⊎ (36000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 32000 4000 ord ord_8 lo (omega before)
+      | inr later ↦ ord_pick9 ord later hi
+    ]
+
+pub ord_pick7 : (ord : ℕ) → 28000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick7 ord lo hi =
+    let c : (ord < 32000) ⊎ (32000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 28000 4000 ord ord_7 lo (omega before)
+      | inr later ↦ ord_pick8 ord later hi
+    ]
+
+pub ord_pick6 : (ord : ℕ) → 24000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick6 ord lo hi =
+    let c : (ord < 28000) ⊎ (28000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 24000 4000 ord ord_6 lo (omega before)
+      | inr later ↦ ord_pick7 ord later hi
+    ]
+
+pub ord_pick5 : (ord : ℕ) → 20000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick5 ord lo hi =
+    let c : (ord < 24000) ⊎ (24000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 20000 4000 ord ord_5 lo (omega before)
+      | inr later ↦ ord_pick6 ord later hi
+    ]
+
+pub ord_pick4 : (ord : ℕ) → 16000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick4 ord lo hi =
+    let c : (ord < 20000) ⊎ (20000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 16000 4000 ord ord_4 lo (omega before)
+      | inr later ↦ ord_pick5 ord later hi
+    ]
+
+pub ord_pick3 : (ord : ℕ) → 12000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick3 ord lo hi =
+    let c : (ord < 16000) ⊎ (16000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 12000 4000 ord ord_3 lo (omega before)
+      | inr later ↦ ord_pick4 ord later hi
+    ]
+
+pub ord_pick2 : (ord : ℕ) → 8000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick2 ord lo hi =
+    let c : (ord < 12000) ⊎ (12000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 8000 4000 ord ord_2 lo (omega before)
+      | inr later ↦ ord_pick3 ord later hi
+    ]
+
+pub ord_pick1 : (ord : ℕ) → 4000 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick1 ord lo hi =
+    let c : (ord < 8000) ⊎ (8000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 4000 4000 ord ord_1 lo (omega before)
+      | inr later ↦ ord_pick2 ord later hi
+    ]
+
+pub ord_pick0 : (ord : ℕ) → 0 ≤ ord → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_pick0 ord lo hi =
+    let c : (ord < 4000) ⊎ (4000 ≤ ord) = omega in
+    elim c [
+        inl before ↦ ord_info_en 0 4000 ord ord_0 lo (omega before)
+      | inr later ↦ ord_pick1 ord later hi
+    ]
+
+pub ord_info : (ord : ℕ) → ord ≤ 47846 → fecha_valida (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ true × ordinal (fecha_de_ordinal ord).0 (fecha_de_ordinal ord).1 (fecha_de_ordinal ord).2 ≡ ord
+ord_info ord h = ord_pick0 ord (omega) h
+
+pub weekend_of_ord : (y m d ord : ℕ) → ordinal y m d ≡ ord → es_semana_ord ord ≡ true → fin_de_semana y m d ≡ false
+unfolding fin_de_semana es_semana_ord
+weekend_of_ord y m d ord eq hw = grind (eq, hw)
+
+pub holiday_of_not_habil : (y m d : ℕ) (fs : List ℕ) → fecha_valida y m d ≡ true → fin_de_semana y m d ≡ false → habil y m d fs ≡ false → en_lista (clave y m d) fs ≡ true
+unfolding habil
+holiday_of_not_habil y m d fs hv hw hh = grind (hv, hw, hh)
+
+pub habil_ord_false_semana : (ord : ℕ) (fs : List ℕ) → ord ≤ 47846 → es_semana_ord ord ≡ true → habil_ord ord fs ≡ false → en_lista (clave_ord ord) fs ≡ true
+unfolding habil_ord clave_ord
+habil_ord_false_semana ord fs ho hw hh =
+    let info = ord_info ord ho in
+    let f = fecha_de_ordinal ord in
+    let hv : fecha_valida f.0 f.1 f.2 ≡ true = info.0 in
+    let ord_eq : ordinal f.0 f.1 f.2 ≡ ord = info.1 in
+    let weekend : fin_de_semana f.0 f.1 f.2 ≡ false = weekend_of_ord f.0 f.1 f.2 ord ord_eq hw in
+    let expanded : habil f.0 f.1 f.2 fs ≡ false = hh in
+    holiday_of_not_habil f.0 f.1 f.2 fs hv weekend expanded
+
+pub or_false : (a b : Bool) → a || b ≡ false → (a ≡ false) × (b ≡ false)
+or_false a b h = grind (h)
+
+pub no_habil_step : (start : ℕ) (fs : List ℕ) → algun_habil_fuel start 1 fs ≡ false → habil_ord (start + 1) fs ≡ false
+unfolding algun_habil_fuel
+no_habil_step start fs h =
+    let parts = or_false _ _ h in
+    parts.0
+
+pub bool_cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+bool_cases b = grind
+
+pub cons_en : (start k : ℕ) (fs : List ℕ) → es_semana_ord (start + 1) ≡ true → en_lista (clave_ord (start + 1)) fs ≡ true → todos_en (claves_semana_fuel (start + 1) k) fs ≡ true → todos_en (claves_semana_fuel start (suc k)) fs ≡ true
+unfolding claves_semana_fuel todos_en
+cons_en start k fs week listed rest = rw (week, listed, rest) refl
+
+pub skip_en : (start k : ℕ) (fs : List ℕ) → es_semana_ord (start + 1) ≡ false → todos_en (claves_semana_fuel (start + 1) k) fs ≡ true → todos_en (claves_semana_fuel start (suc k)) fs ≡ true
+unfolding claves_semana_fuel
+skip_en start k fs weekend rest = rw (weekend, rest) refl
+
+pub clave_0 : check_clave_fuel 0 8000 ≡ true
+clave_0 = grind steps 12800000
+pub clave_1 : check_clave_fuel 8000 8000 ≡ true
+clave_1 = grind steps 12800000
+pub clave_2 : check_clave_fuel 16000 8000 ≡ true
+clave_2 = grind steps 12800000
+pub clave_3 : check_clave_fuel 24000 8000 ≡ true
+clave_3 = grind steps 12800000
+pub clave_4 : check_clave_fuel 32000 8000 ≡ true
+clave_4 = grind steps 12800000
+pub clave_5 : check_clave_fuel 40000 7846 ≡ true
+clave_5 = grind steps 12800000
+
+pub check_clave_head : (ord fuel : ℕ) → check_clave_fuel ord (suc fuel) ≡ true → clave_ord ord < clave_ord (ord + 1)
+unfolding check_clave_fuel
+check_clave_head ord fuel h =
+    let both = and_left _ _ h in
+    (ltb-eq-true_iff _ _).0 both
+
+pub check_clave_tail : (ord fuel : ℕ) → check_clave_fuel ord (suc fuel) ≡ true → check_clave_fuel (ord + 1) fuel ≡ true
+unfolding check_clave_fuel
+check_clave_tail ord fuel h = and_right _ _ h
+
+pub check_clave_at : (base fuel k : ℕ) → check_clave_fuel base fuel ≡ true → k < fuel → clave_ord (base + k) < clave_ord (base + k + 1)
+check_clave_at base zero k _ hk = absurd (omega hk)
+check_clave_at base (suc fuel) zero ok hk =
+    let z : base + 0 ≡ base = omega in
+    let head = check_clave_head base fuel ok in
+    subst (λ o. clave_ord o < clave_ord (o + 1)) (sym z) head
+check_clave_at base (suc fuel) (suc k) ok hk =
+    let z : base + suc k ≡ (base + 1) + k = omega in
+    let hk' : k < fuel = omega hk in
+    let step = check_clave_at (base + 1) fuel k (check_clave_tail base fuel ok) hk' in
+    subst (λ o. clave_ord o < clave_ord (o + 1)) (sym z) step
+
+pub claves_en_lista : (start k : ℕ) (fs : List ℕ) → start + k ≤ 47846 → algun_habil_fuel start k fs ≡ false → todos_en (claves_semana_fuel start k) fs ≡ true
+unfolding algun_habil_fuel
+claves_en_lista start zero fs _ _ = refl
+claves_en_lista start (suc k) fs bound none =
+    let parts = or_false _ _ none in
+    let day = parts.0 in
+    let rest_none = parts.1 in
+    let rest = claves_en_lista (start + 1) k fs (omega bound) rest_none in
+    let c = bool_cases (es_semana_ord (start + 1)) in
+    elim c [
+        inl week ↦
+            let listed = habil_ord_false_semana (start + 1) fs (omega bound) week day in
+            cons_en start k fs week listed rest
+      | inr weekend ↦ skip_en start k fs weekend rest
+    ] 
+
+
+pub clave_pick5 : (ord : ℕ) → 40000 ≤ ord → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_pick5 ord lo hi =
+    let klt : ord - 40000 < 7846 = omega (lo, hi) in
+    let hit = check_clave_at 40000 7846 (ord - 40000) clave_5 klt in
+    let eq : 40000 + (ord - 40000) ≡ ord = omega lo in
+    subst (λ o. clave_ord o < clave_ord (o + 1)) eq hit
+
+pub clave_pick4 : (ord : ℕ) → 32000 ≤ ord → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_pick4 ord lo hi =
+    let c : (ord < 40000) ⊎ (40000 ≤ ord) = omega in
+    elim c [
+        inl before ↦
+            let klt : ord - 32000 < 8000 = omega (lo, before) in
+            let hit = check_clave_at 32000 8000 (ord - 32000) clave_4 klt in
+            let eq : 32000 + (ord - 32000) ≡ ord = omega lo in
+            subst (λ o. clave_ord o < clave_ord (o + 1)) eq hit
+      | inr later ↦ clave_pick5 ord later hi
+    ]
+
+pub clave_pick3 : (ord : ℕ) → 24000 ≤ ord → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_pick3 ord lo hi =
+    let c : (ord < 32000) ⊎ (32000 ≤ ord) = omega in
+    elim c [
+        inl before ↦
+            let klt : ord - 24000 < 8000 = omega (lo, before) in
+            let hit = check_clave_at 24000 8000 (ord - 24000) clave_3 klt in
+            let eq : 24000 + (ord - 24000) ≡ ord = omega lo in
+            subst (λ o. clave_ord o < clave_ord (o + 1)) eq hit
+      | inr later ↦ clave_pick4 ord later hi
+    ]
+
+pub clave_pick2 : (ord : ℕ) → 16000 ≤ ord → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_pick2 ord lo hi =
+    let c : (ord < 24000) ⊎ (24000 ≤ ord) = omega in
+    elim c [
+        inl before ↦
+            let klt : ord - 16000 < 8000 = omega (lo, before) in
+            let hit = check_clave_at 16000 8000 (ord - 16000) clave_2 klt in
+            let eq : 16000 + (ord - 16000) ≡ ord = omega lo in
+            subst (λ o. clave_ord o < clave_ord (o + 1)) eq hit
+      | inr later ↦ clave_pick3 ord later hi
+    ]
+
+pub clave_pick1 : (ord : ℕ) → 8000 ≤ ord → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_pick1 ord lo hi =
+    let c : (ord < 16000) ⊎ (16000 ≤ ord) = omega in
+    elim c [
+        inl before ↦
+            let klt : ord - 8000 < 8000 = omega (lo, before) in
+            let hit = check_clave_at 8000 8000 (ord - 8000) clave_1 klt in
+            let eq : 8000 + (ord - 8000) ≡ ord = omega lo in
+            subst (λ o. clave_ord o < clave_ord (o + 1)) eq hit
+      | inr later ↦ clave_pick2 ord later hi
+    ]
+
+pub clave_pick0 : (ord : ℕ) → 0 ≤ ord → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_pick0 ord lo hi =
+    let c : (ord < 8000) ⊎ (8000 ≤ ord) = omega in
+    elim c [
+        inl before ↦
+            let klt : ord - 0 < 8000 = omega (lo, before) in
+            let hit = check_clave_at 0 8000 (ord - 0) clave_0 klt in
+            let eq : 0 + (ord - 0) ≡ ord = omega lo in
+            subst (λ o. clave_ord o < clave_ord (o + 1)) eq hit
+      | inr later ↦ clave_pick1 ord later hi
+    ]
+
+pub clave_lt : (ord : ℕ) → ord < 47846 → clave_ord ord < clave_ord (ord + 1)
+clave_lt ord h = clave_pick0 ord (omega) h
+
+pub clave_lt_gap_fuel : (fuel a b : ℕ) → a < b → b ≤ 47846 → b - a ≤ fuel → clave_ord a < clave_ord b
+clave_lt_gap_fuel zero a b lt hi fuel = absurd (omega (lt, fuel))
+clave_lt_gap_fuel (suc fuel) a b lt hi bound =
+    let c : (b ≡ a + 1) ⊎ (a + 1 < b) = omega lt in
+    elim c [
+        inl eq ↦ subst (λ n. clave_ord a < clave_ord n) (sym eq) (clave_lt a (omega (lt, hi)))
+      | inr more ↦
+            let step = clave_lt a (omega (lt, hi)) in
+            let rest = clave_lt_gap_fuel fuel (a + 1) b more hi (omega (bound, more)) in
+            omega (step, rest)
+    ]
+
+pub clave_lt_gap : (a b : ℕ) → a < b → b ≤ 47846 → clave_ord a < clave_ord b
+clave_lt_gap a b lt hi = clave_lt_gap_fuel (b - a) a b lt hi (omega)
+
+pub mayores_claves : (ord start k : ℕ) → ord < start + 1 → start + k ≤ 47846 → todos_mayores (clave_ord ord) (claves_semana_fuel start k) ≡ true
+unfolding claves_semana_fuel todos_mayores
+mayores_claves ord start zero _ _ = refl
+mayores_claves ord start (suc k) before bound =
+    let c = bool_cases (es_semana_ord (start + 1)) in
+    elim c [
+        inl week ↦
+            let lt : clave_ord ord < clave_ord (start + 1) = clave_lt_gap ord (start + 1) (omega before) (omega bound) in
+            let ltb_true : ltb (clave_ord ord) (clave_ord (start + 1)) ≡ true = (ltb-eq-true_iff _ _).1 lt in
+            let rest = mayores_claves ord (start + 1) k (omega before) (omega bound) in
+            rw (week, ltb_true, rest) refl
+      | inr weekend ↦
+            let rest = mayores_claves ord (start + 1) k (omega before) (omega bound) in
+            rw (weekend, rest) refl
+    ]
+
+pub claves_creciente : (start k : ℕ) → start + k ≤ 47846 → creciente (claves_semana_fuel start k) ≡ true
+unfolding claves_semana_fuel creciente
+claves_creciente start zero _ = refl
+claves_creciente start (suc k) bound =
+    let c = bool_cases (es_semana_ord (start + 1)) in
+    elim c [
+        inl week ↦
+            let mayores = mayores_claves (start + 1) (start + 1) k (omega) (omega bound) in
+            let rest = claves_creciente (start + 1) k (omega bound) in
+            rw (week, mayores, rest) refl
+      | inr weekend ↦
+            let rest = claves_creciente (start + 1) k (omega bound) in
+            rw (weekend, rest) refl
+    ]
+
+pub en_lista_borrar : (x y : ℕ) (fs : List ℕ) → x ≢ y → en_lista x fs ≡ true → en_lista x (borrar y fs) ≡ true
+unfolding en_lista borrar
+en_lista_borrar x y [] ne h = h
+en_lista_borrar x y (z ∷ zs) ne h =
+    let c = bool_cases (eqb z x) in
+    elim c [
+        inl hit ↦
+            let same : z ≡ x = (eqb-eq-true_iff z x).0 hit in
+            let yz : eqb y z ≡ false = grind (ne, same) in
+            grind only (hit, yz)
+      | inr miss ↦
+            let tail : en_lista x zs ≡ true = grind (h, miss) in
+            let c2 = bool_cases (eqb y z) in
+            elim c2 [
+                inl drop ↦
+                    let reduced : en_lista x (borrar y zs) ≡ true = en_lista_borrar x y zs ne tail in
+                    let eqborel : borrar y (z ∷ zs) ≡ borrar y zs = rw drop refl in
+                    subst (λ ys. en_lista x ys ≡ true) (sym eqborel) reduced
+              | inr keep ↦
+                    let kept : en_lista x (z ∷ borrar y zs) ≡ true = grind (miss, en_lista_borrar x y zs ne tail) in
+                    let eqkeep : borrar y (z ∷ zs) ≡ z ∷ borrar y zs = rw keep refl in
+                    subst (λ ys. en_lista x ys ≡ true) (sym eqkeep) kept
+            ]
+    ]
+
+pub and_true : (a b : Bool) → a && b ≡ true → (a ≡ true) × (b ≡ true)
+and_true a b h = grind (h)
+
+pub en_lista_head : (x : ℕ) (xs : List ℕ) → en_lista x (x ∷ xs) ≡ true
+unfolding en_lista
+en_lista_head x xs = grind
+
+pub en_lista_tail : (x : ℕ) (xs : List ℕ) (z : ℕ) → en_lista z xs ≡ true → en_lista z (x ∷ xs) ≡ true
+unfolding en_lista
+en_lista_tail x xs z h = grind (h)
+
+pub todos_en_borrar : (y : ℕ) (xs fs : List ℕ) → todos_en xs fs ≡ true → ((x : ℕ) → en_lista x xs ≡ true → x ≢ y) → todos_en xs (borrar y fs) ≡ true
+unfolding todos_en
+todos_en_borrar y [] fs _ _ = refl
+todos_en_borrar y (x ∷ xs) fs all apart =
+    let parts = and_true _ _ all in
+    let head = en_lista_borrar x y fs (apart x (en_lista_head x xs)) parts.0 in
+    let tail = todos_en_borrar y xs fs parts.1 (λ z hz. apart z (en_lista_tail x xs z hz)) in
+    grind (head, tail)
+
+pub false_true : false ≡ true → ⊥
+false_true h = grind (h)
+
+pub borrar_le : (x : ℕ) (fs : List ℕ) → length (borrar x fs) ≤ length fs
+unfolding borrar
+borrar_le x [] = omega
+borrar_le x (y ∷ ys) =
+    let c = bool_cases (eqb x y) in
+    elim c [
+        inl hit ↦
+            let eqdrop : borrar x (y ∷ ys) ≡ borrar x ys = rw hit refl in
+            let rest = borrar_le x ys in
+            let shorter : length (borrar x (y ∷ ys)) ≡ length (borrar x ys) = rw eqdrop refl in
+            omega (rest, shorter)
+      | inr miss ↦
+            let eqkeep : borrar x (y ∷ ys) ≡ y ∷ borrar x ys = rw miss refl in
+            let rest = borrar_le x ys in
+            let same : length (borrar x (y ∷ ys)) ≡ suc (length (borrar x ys)) = rw eqkeep refl in
+            omega (rest, same)
+    ]
+
+pub borrar_len : (x : ℕ) (fs : List ℕ) → en_lista x fs ≡ true → length (borrar x fs) < length fs
+unfolding en_lista borrar
+borrar_len x [] h = absurd (false_true h)
+borrar_len x (y ∷ ys) h =
+    let c = bool_cases (eqb x y) in
+    elim c [
+        inl hit ↦
+            let eqdrop : borrar x (y ∷ ys) ≡ borrar x ys = rw hit refl in
+            let rest : length (borrar x ys) ≤ length ys = borrar_le x ys in
+            let shorter : length (borrar x (y ∷ ys)) ≤ length ys = rw eqdrop rest in
+            omega shorter
+      | inr miss ↦
+            let tail_in : en_lista x ys ≡ true = grind (h, miss) in
+            let ih = borrar_len x ys tail_in in
+            let eqkeep : borrar x (y ∷ ys) ≡ y ∷ borrar x ys = rw miss refl in
+            let same : length (borrar x (y ∷ ys)) ≡ suc (length (borrar x ys)) = rw eqkeep refl in
+            omega (ih, same)
+    ]
+
+pub creciente_tail : (x : ℕ) (xs : List ℕ) → creciente (x ∷ xs) ≡ true → creciente xs ≡ true
+unfolding creciente
+creciente_tail x xs h = and_right _ _ h
+
+pub mayor_apart : (x : ℕ) (xs : List ℕ) → todos_mayores x xs ≡ true → (z : ℕ) → en_lista z xs ≡ true → z ≢ x
+unfolding todos_mayores en_lista
+mayor_apart x [] _ z hz = absurd (false_true hz)
+mayor_apart x (y ∷ ys) mayores z hz =
+    let parts = and_true _ _ mayores in
+    let c = bool_cases (eqb y z) in
+    elim c [
+        inl hit ↦
+            let same : y ≡ z = (eqb-eq-true_iff y z).0 hit in
+            let lt : x < y = (ltb-eq-true_iff x y).0 parts.0 in
+            λ eq. absurd (omega (lt, same, eq))
+      | inr miss ↦
+            let tail : en_lista z ys ≡ true = grind (hz, miss) in
+            mayor_apart x ys parts.1 z tail
+    ]
+
+pub creciente_apart : (x : ℕ) (xs : List ℕ) → creciente (x ∷ xs) ≡ true → (z : ℕ) → en_lista z xs ≡ true → z ≢ x
+creciente_apart x xs h z hz =
+    let mayores = and_left _ _ h in
+    mayor_apart x xs mayores z hz
+
+pub length_subset : (xs fs : List ℕ) → creciente xs ≡ true → todos_en xs fs ≡ true → length xs ≤ length fs
+length_subset [] fs _ _ = omega
+length_subset (x ∷ xs) fs cre all =
+    let parts = and_true _ _ all in
+    let shorter = borrar_len x fs parts.0 in
+    let cre_tail = creciente_tail x xs cre in
+    let apart = creciente_apart x xs cre in
+    let all_tail = todos_en_borrar x xs fs parts.1 apart in
+    let ih = length_subset xs (borrar x fs) cre_tail all_tail in
+    omega (ih, shorter)
+
+pub ventana_tiene_habil : (start : ℕ) (fs : List ℕ) → start + 16 ≤ 47846 → length fs ≤ 8 → algun_habil_fuel start 16 fs ≡ true
+ventana_tiene_habil start fs hs hf =
+    let c = bool_cases (algun_habil_fuel start 16 fs) in
+    elim c [
+        inl found ↦ found
+      | inr missing ↦
+            let claves = claves_semana_fuel start 16 in
+            let cre = claves_creciente start 16 hs in
+            let all = claves_en_lista start 16 fs hs missing in
+            let small = length_subset claves fs cre all in
+            let big = claves_16_len start in
+            absurd (omega (small, big, hf))
+    ]
+
+pub algun_extend : (start i : ℕ) (fs : List ℕ) → algun_habil_fuel start i fs ≡ false → habil_ord (start + i + 1) fs ≡ false → algun_habil_fuel start (suc i) fs ≡ false
+unfolding algun_habil_fuel
+algun_extend start zero fs none day =
+    let idx : start + 0 + 1 ≡ start + 1 = omega in
+    let day' : habil_ord (start + 1) fs ≡ false = subst (λ n. habil_ord n fs ≡ false) idx day in
+    rw day' refl
+algun_extend start (suc i) fs none day =
+    let parts = or_false _ _ none in
+    let idx : start + suc i + 1 ≡ start + 1 + i + 1 = omega in
+    let day' : habil_ord (start + 1 + i + 1) fs ≡ false = subst (λ n. habil_ord n fs ≡ false) idx day in
+    let rest = algun_extend (start + 1) i fs parts.1 day' in
+    let head_false = parts.0 in
+    let goal : algun_habil_fuel start (suc (suc i)) fs ≡ (habil_ord (start + 1) fs || algun_habil_fuel (start + 1) (suc i) fs) = refl in
+    rw (goal, head_false, rest) refl

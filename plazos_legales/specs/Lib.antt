@@ -1,0 +1,192 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌, ◌≤◌
+from native.Bool use ltb, leb, eqb
+from native.List use length, get_elem?
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+from RattleGenerated.Prelude use Some
+
+abbrev pub anio_min : ℕ
+anio_min = 1970
+
+abbrev pub anio_max : ℕ
+anio_max = 2100
+
+abbrev pub ordinal_max : ℕ
+ordinal_max = 47846
+
+abbrev pub bisiesto : ℕ → Bool
+bisiesto anio =
+    (eqb (anio % 4) 0 && not (eqb (anio % 100) 0)) || eqb (anio % 400) 0
+
+abbrev pub dias_mes_comun : ℕ → ℕ
+dias_mes_comun mes =
+    cond (eqb mes 2) 28
+        (cond (eqb mes 4) 30
+            (cond (eqb mes 6) 30
+                (cond (eqb mes 9) 30
+                    (cond (eqb mes 11) 30 31))))
+
+abbrev pub dias_del_mes : ℕ → ℕ → ℕ
+dias_del_mes anio mes =
+    cond (eqb mes 2) (cond (bisiesto anio) 29 28) (dias_mes_comun mes)
+
+abbrev pub fecha_valida : ℕ → ℕ → ℕ → Bool
+fecha_valida anio mes dia =
+    leb anio_min anio
+        && leb anio anio_max
+        && leb 1 mes
+        && leb mes 12
+        && leb 1 dia
+        && leb dia (dias_del_mes anio mes)
+
+abbrev pub dias_antes_del_mes : ℕ → ℕ → ℕ
+dias_antes_del_mes anio mes =
+    cond (eqb mes 1) 0
+        (cond (eqb mes 2) 31
+            (cond (eqb mes 3) (59 + cond (bisiesto anio) 1 0)
+                (cond (eqb mes 4) (90 + cond (bisiesto anio) 1 0)
+                    (cond (eqb mes 5) (120 + cond (bisiesto anio) 1 0)
+                        (cond (eqb mes 6) (151 + cond (bisiesto anio) 1 0)
+                            (cond (eqb mes 7) (181 + cond (bisiesto anio) 1 0)
+                                (cond (eqb mes 8) (212 + cond (bisiesto anio) 1 0)
+                                    (cond (eqb mes 9) (243 + cond (bisiesto anio) 1 0)
+                                        (cond (eqb mes 10) (273 + cond (bisiesto anio) 1 0)
+                                            (cond (eqb mes 11) (304 + cond (bisiesto anio) 1 0)
+                                                (334 + cond (bisiesto anio) 1 0)))))))))))
+
+abbrev pub leaps_upto : ℕ → ℕ
+leaps_upto y = y / 4 - y / 100 + y / 400
+
+abbrev pub ordinal : ℕ → ℕ → ℕ → ℕ
+ordinal anio mes dia =
+    (anio - 1970) * 365
+        + (leaps_upto (anio - 1) - leaps_upto 1969)
+        + dias_antes_del_mes anio mes
+        + (dia - 1)
+
+abbrev pub clave : ℕ → ℕ → ℕ → ℕ
+clave anio mes dia = anio * 10000 + mes * 100 + dia
+
+abbrev pub en_lista : ℕ → List ℕ → Bool
+en_lista _ [] = false
+en_lista clave (x ∷ rest) = cond (eqb x clave) true (en_lista clave rest)
+
+abbrev pub fin_de_semana : ℕ → ℕ → ℕ → Bool
+fin_de_semana anio mes dia =
+    let d = (ordinal anio mes dia + 3) % 7 in
+    eqb d 5 || eqb d 6
+
+abbrev pub habil : ℕ → ℕ → ℕ → List ℕ → Bool
+habil anio mes dia feriados =
+    fecha_valida anio mes dia
+        && not (fin_de_semana anio mes dia)
+        && not (en_lista (clave anio mes dia) feriados)
+
+abbrev pub dias_del_anio : ℕ → ℕ
+dias_del_anio anio = cond (bisiesto anio) 366 365
+
+abbrev pub mes_fuel : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ × ℕ
+mes_fuel ord anio mes zero = (anio, mes, 1)
+mes_fuel ord anio mes (suc fuel) =
+    cond (ltb ord (dias_del_mes anio mes))
+        (anio, mes, ord + 1)
+        (mes_fuel (ord - dias_del_mes anio mes) anio (mes + 1) fuel)
+
+abbrev pub fecha_fuel : ℕ → ℕ → ℕ → ℕ × ℕ × ℕ
+fecha_fuel ord anio zero = (anio, 1, 1)
+fecha_fuel ord anio (suc fuel) =
+    cond (ltb ord (dias_del_anio anio))
+        (mes_fuel ord anio 1 fuel)
+        (fecha_fuel (ord - dias_del_anio anio) (anio + 1) fuel)
+
+abbrev pub fecha_de_ordinal : ℕ → ℕ × ℕ × ℕ
+fecha_de_ordinal ord = fecha_fuel ord 1970 200
+
+abbrev pub habil_ord : ℕ → List ℕ → Bool
+habil_ord ord feriados =
+    let f = fecha_de_ordinal ord in
+    habil f.0 f.1 f.2 feriados
+
+abbrev pub algun_habil_fuel : ℕ → ℕ → List ℕ → Bool
+algun_habil_fuel _ zero _ = false
+algun_habil_fuel start (suc k) feriados =
+    habil_ord (start + 1) feriados || algun_habil_fuel (start + 1) k feriados
+
+abbrev pub cuenta_semana_fuel : ℕ → ℕ → ℕ
+cuenta_semana_fuel _ zero = 0
+cuenta_semana_fuel start (suc k) =
+    cond (ltb ((start + 1 + 3) % 7) 5) 1 0 + cuenta_semana_fuel (start + 1) k
+
+abbrev pub misma_fecha : ℕ × ℕ × ℕ → ℕ × ℕ × ℕ → Bool
+misma_fecha a b = eqb a.0 b.0 && eqb a.1 b.1 && eqb a.2 b.2
+
+abbrev pub check_dia : ℕ → ℕ → ℕ → ℕ → Bool
+check_dia _ _ _ zero = true
+check_dia anio mes dia (suc fuel) =
+    misma_fecha (fecha_de_ordinal (ordinal anio mes dia)) (anio, mes, dia)
+        && check_dia anio mes (dia + 1) fuel
+
+abbrev pub check_mes : ℕ → ℕ → ℕ → Bool
+check_mes _ _ zero = true
+check_mes anio mes (suc fuel) =
+    check_dia anio mes 1 (dias_del_mes anio mes)
+        && check_mes anio (mes + 1) fuel
+
+abbrev pub check_anio : ℕ → ℕ → Bool
+check_anio _ zero = true
+check_anio anio (suc fuel) =
+    check_mes anio 1 12 && check_anio (anio + 1) fuel
+
+abbrev pub check_decada : ℕ → Bool
+check_decada anio = check_anio anio 10
+
+abbrev pub check_resto : Bool
+check_resto = check_anio 2100 1
+
+abbrev pub clave_ord : ℕ → ℕ
+clave_ord ord =
+    let f = fecha_de_ordinal ord in
+    clave f.0 f.1 f.2
+
+abbrev pub es_semana_ord : ℕ → Bool
+es_semana_ord ord = ltb ((ord + 3) % 7) 5
+
+abbrev pub claves_semana_fuel : ℕ → ℕ → List ℕ
+claves_semana_fuel _ zero = []
+claves_semana_fuel start (suc k) =
+    cond (es_semana_ord (start + 1))
+        (clave_ord (start + 1) ∷ claves_semana_fuel (start + 1) k)
+        (claves_semana_fuel (start + 1) k)
+
+abbrev pub todos_en : List ℕ → List ℕ → Bool
+todos_en [] _ = true
+todos_en (x ∷ xs) ys = en_lista x ys && todos_en xs ys
+
+abbrev pub sin_repetir : List ℕ → Bool
+sin_repetir [] = true
+sin_repetir (x ∷ xs) = not (en_lista x xs) && sin_repetir xs
+
+abbrev pub check_ord_fuel : ℕ → ℕ → Bool
+check_ord_fuel _ zero = true
+check_ord_fuel ord (suc fuel) =
+    let f = fecha_de_ordinal ord in
+    (fecha_valida f.0 f.1 f.2 && eqb (ordinal f.0 f.1 f.2) ord)
+        && check_ord_fuel (ord + 1) fuel
+
+abbrev pub todos_mayores : ℕ → List ℕ → Bool
+todos_mayores _ [] = true
+todos_mayores x (y ∷ ys) = ltb x y && todos_mayores x ys
+
+abbrev pub creciente : List ℕ → Bool
+creciente [] = true
+creciente (x ∷ xs) = todos_mayores x xs && creciente xs
+
+abbrev pub borrar : ℕ → List ℕ → List ℕ
+borrar _ [] = []
+borrar x (y ∷ ys) = cond (eqb x y) (borrar x ys) (y ∷ borrar x ys)
+
+abbrev pub check_clave_fuel : ℕ → ℕ → Bool
+check_clave_fuel _ zero = true
+check_clave_fuel ord (suc fuel) =
+    ltb (clave_ord ord) (clave_ord (ord + 1)) && check_clave_fuel (ord + 1) fuel
