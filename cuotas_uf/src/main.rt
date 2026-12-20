@@ -1,0 +1,249 @@
+//! Calculadora de cuotas y saldos en UF, con aritmética entera de punto fijo.
+//!
+//! Unidades:
+//! - montos en UF: diezmilésimas (`1 UF = 10_000`)
+//! - valor de la UF: centésimas de peso (`1 CLP = 100`)
+//! - resultados en CLP: centésimas de peso, o pesos enteros por truncamiento
+
+#![targets("x86_64-linux")]
+#![total]
+
+/// Tope de un monto en UF: 1_000_000 UF, en diezmilésimas.
+pub const MAX_UF_TT: u64 = 10_000_000_000;
+/// Tope del valor de 1 UF: 10_000_000,00 CLP, en centésimas de peso.
+pub const MAX_VALOR_CENTAVOS: u64 = 1_000_000_000;
+/// Tope de un pago o saldo en centésimas de peso.
+/// 1_000_000 UF × 10_000_000 CLP = 10^13 CLP = 10^15 centésimas.
+pub const MAX_CENTAVOS: u64 = 1_000_000_000_000_000;
+/// Máximo de cuotas de un calendario (30 años mensuales).
+pub const MAX_CUOTAS: usize = 360;
+
+/// Convierte un monto en UF a centésimas de peso, truncando hacia cero.
+#[total]
+pub fn uf_a_centavos(uf_tt: u64, valor_centavos: u64) -> u64
+    requires {
+        uf_tt ≤ types.MAX_UF_TT
+            × valor_centavos ≤ types.MAX_VALOR_CENTAVOS
+    }
+    ensures {
+        result ≡ uf_tt * valor_centavos / 10000
+            × result ≤ types.MAX_CENTAVOS
+    }
+{
+    uf_tt * valor_centavos / 10000
+}
+
+/// Pesos enteros contenidos en un monto en centésimas, truncando hacia cero.
+#[total]
+pub fn centavos_a_pesos(centavos: u64) -> u64
+    requires { centavos ≤ types.MAX_CENTAVOS }
+    ensures { result ≡ centavos / 100 }
+{
+    centavos / 100
+}
+
+/// Centésimas residuales tras pasar a pesos enteros (`0 ≤ resto < 100`).
+#[total]
+pub fn resto_centavos(centavos: u64) -> u64
+    requires { centavos ≤ types.MAX_CENTAVOS }
+    ensures {
+        result ≡ centavos % 100
+            × result < 100
+            × (centavos / 100) * 100 + result ≡ centavos
+    }
+{
+    centavos % 100
+}
+
+/// Cuota base: las primeras `n - 1` cuotas valen `total / n`.
+#[total]
+pub fn cuota_base(total_tt: u64, n: usize) -> u64
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × 1 ≤ n
+            × n ≤ types.MAX_CUOTAS
+    }
+    ensures {
+        result ≡ total_tt / n
+            × result ≤ total_tt
+    }
+{
+    total_tt / (n as u64)
+}
+
+/// Última cuota: absorbe el resto para que la suma sea exactamente `total`.
+#[total]
+pub fn cuota_final(total_tt: u64, n: usize) -> u64
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × 1 ≤ n
+            × n ≤ types.MAX_CUOTAS
+    }
+    ensures {
+        result ≡ total_tt - (total_tt / n) * (n - 1)
+            × (total_tt / n) * (n - 1) + result ≡ total_tt
+    }
+{
+    let base = cuota_base(total_tt, n);
+    total_tt - base * ((n as u64) - 1)
+}
+
+/// Cuota `k` (1-indexada) del calendario de `n` cuotas.
+#[total]
+pub fn cuota_en(total_tt: u64, n: usize, k: usize) -> u64
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × 1 ≤ n
+            × n ≤ types.MAX_CUOTAS
+            × 1 ≤ k
+            × k ≤ n
+    }
+    ensures {
+        result ≡ specs.cuota_en total_tt n k
+            × result ≤ total_tt
+    }
+{
+    if k < n {
+        cuota_base(total_tt, n)
+    } else {
+        cuota_final(total_tt, n)
+    }
+}
+
+/// Suma de las `n` cuotas del calendario. Conserva el total exactamente.
+#[total]
+pub fn suma_calendario(total_tt: u64, n: usize) -> u64
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × 1 ≤ n
+            × n ≤ types.MAX_CUOTAS
+    }
+    ensures { result ≡ total_tt }
+{
+    cuota_base(total_tt, n) * ((n as u64) - 1) + cuota_final(total_tt, n)
+}
+
+/// Escribe el calendario de `n` cuotas en `out`.
+#[total]
+pub fn llenar_calendario(total_tt: u64, n: usize, out: &mut [u64])
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × 1 ≤ n
+            × n ≤ types.MAX_CUOTAS
+            × length out.old ≡ n
+    }
+    ensures {
+        length out.new ≡ n
+            × specs.calendario_ok total_tt n out.new
+    }
+{
+    let mut k = 0;
+    while k < n {
+        out[k] = cuota_en(total_tt, n, k + 1);
+        k += 1;
+    }
+}
+
+/// Aplica un pago parcial o total.
+///
+/// Devuelve `(aplicado, restante, sobrepago)`:
+/// - `aplicado` es lo que reduce la deuda
+/// - `restante` es el saldo no negativo
+/// - `sobrepago` es el exceso, acotado por el pago
+#[total]
+pub fn aplicar_pago(total_tt: u64, pagado_tt: u64, pago_tt: u64) -> (u64, u64, u64)
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × pagado_tt ≤ total_tt
+            × pago_tt ≤ types.MAX_UF_TT
+    }
+    ensures {
+        result.0 + result.2 ≡ pago_tt
+            × pagado_tt + result.0 + result.1 ≡ total_tt
+            × result.1 ≡ specs.restante total_tt pagado_tt pago_tt
+            × result.2 ≤ pago_tt
+            × (result.2 ≡ 0 ⊎ result.1 ≡ 0)
+    }
+{
+    let deuda = total_tt - pagado_tt;
+    if pago_tt <= deuda {
+        (pago_tt, deuda - pago_tt, 0)
+    } else {
+        (deuda, 0, pago_tt - deuda)
+    }
+}
+
+/// Saldo restante tras haber pagado `pagado_tt` de `total_tt`.
+#[total]
+pub fn saldo_restante(total_tt: u64, pagado_tt: u64) -> u64
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × pagado_tt ≤ total_tt
+    }
+    ensures {
+        result ≡ total_tt - pagado_tt
+            × pagado_tt + result ≡ total_tt
+    }
+{
+    total_tt - pagado_tt
+}
+
+/// Saldo tras cubrir las primeras `k` cuotas del calendario.
+#[total]
+pub fn saldo_tras_cuotas(total_tt: u64, n: usize, k: usize) -> u64
+    requires {
+        total_tt ≤ types.MAX_UF_TT
+            × 1 ≤ n
+            × n ≤ types.MAX_CUOTAS
+            × k ≤ n
+    }
+    ensures {
+        result ≡ specs.saldo_tras_cuotas total_tt n k
+            × result ≤ total_tt
+    }
+{
+    if k == 0 {
+        total_tt
+    } else if k < n {
+        total_tt - cuota_base(total_tt, n) * (k as u64)
+    } else {
+        0
+    }
+}
+
+#[unconfined]
+#[partial]
+fn main() -> u8 {
+    // Escenario genérico: 12,5000 UF en 24 cuotas, valor 38_000,50 CLP.
+    let total_tt = 125_000;
+    let n = 24usize;
+    let valor = 3_800_050;
+    let total_centavos = uf_a_centavos(total_tt, valor);
+    let base = cuota_base(total_tt, n);
+    let ultima = cuota_final(total_tt, n);
+    let suma = suma_calendario(total_tt, n);
+    let mut calendario = [0; 24];
+    llenar_calendario(total_tt, n, &mut calendario);
+
+    println!("cuotas_uf demo");
+    println!("total_uf_tt={}", total_tt);
+    println!("n={}", n);
+    println!("valor_centavos={}", valor);
+    println!("total_centavos={}", total_centavos);
+    println!("total_pesos={}", centavos_a_pesos(total_centavos));
+    println!("cuota_base_tt={}", base);
+    println!("cuota_final_tt={}", ultima);
+    println!("suma_calendario_tt={}", suma);
+    println!("cuota_1_tt={}", calendario[0]);
+    println!("cuota_24_tt={}", calendario[23]);
+
+    let (aplicado, restante, sobrepago) = aplicar_pago(total_tt, 0, 10_000);
+    println!("pago_parcial aplicado={} restante={} sobrepago={}", aplicado, restante, sobrepago);
+
+    let (aplicado2, restante2, sobrepago2) = aplicar_pago(total_tt, aplicado, 200_000);
+    println!("sobrepago aplicado={} restante={} sobrepago={}", aplicado2, restante2, sobrepago2);
+
+    println!("saldo_tras_12={}", saldo_tras_cuotas(total_tt, n, 12));
+    println!("saldo_restante_tras_pago={}", saldo_restante(total_tt, aplicado));
+    0
+}

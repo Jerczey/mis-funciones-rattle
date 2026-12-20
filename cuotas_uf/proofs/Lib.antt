@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.cuotas_uf.crate.needs use llenar_calendario-loop-k-preserved-goal
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other, at_set_same
+from native.List use lengths
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from std.Path use ◌≡◌
+from std.Logic use inl, inr, ◌⊎◌
+
+pub ruleset default_tactic = (auto, lengths, at_set_same, at_set_other)
+
+pub llenar_calendario-loop-k-preserved {𝓁} : llenar_calendario-loop-k-preserved-goal {𝓁}
+llenar_calendario-loop-k-preserved known =
+    grind (lengths, at_set_same, at_set_other, known.loop-k.invariant, known.cuota_en-out.ensures.value)

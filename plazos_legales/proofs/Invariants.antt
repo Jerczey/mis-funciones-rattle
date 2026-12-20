@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.plazos_legales.crate.given use
+    specs_ordinal-given, es_feriado-given, sumar_dias_corridos-given, proximo_habil-given,
+    sumar_dias_habiles-given
+from Rattle.plazos_legales.specs use ordinal, fecha_valida, habil, ordinal_max, algun_habil_fuel
+from std.Bool use false
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
+from native.List use length, get_elem?
+from std.Bool use true, false
+from std.Path use ◌≡◌
+from std.Logic use ◌≢◌, ◌⊎◌
+from RattleGenerated.Prelude use Some
+from Rattle.plazos_legales.types use ANIO_MIN
+
+abbrev pub specs_ordinal {𝓁} : specs_ordinal-given {𝓁, _}
+specs_ordinal = record {
+    loop-y = λ now.
+        (ANIO_MIN ≤ now.y)
+            × (now.y ≤ now.anio)
+            × (now.dias ≡ ordinal now.y 1 1 - ordinal ANIO_MIN 1 1);
+    loop-y-measure = λ now. now.anio - now.y;
+    loop-m = λ now.
+        (1 ≤ now.m)
+            × (now.m ≤ now.mes)
+            × (now.dias ≡ ordinal now.anio now.m 1 - ordinal ANIO_MIN 1 1);
+    loop-m-measure = λ now. now.mes - now.m;
+}
+
+abbrev pub es_feriado {𝓁} : es_feriado-given {𝓁, _}
+es_feriado = record {
+    loop-i = λ now.
+        (now.i ≤ length now.feriados.now)
+            × ((j : ℕ) → j < now.i → get_elem? now.feriados.now j ≢ Some now.clave);
+    loop-i-measure = λ now. length now.feriados - now.i;
+}
+
+abbrev pub sumar_dias_corridos {𝓁} : sumar_dias_corridos-given {𝓁, _}
+sumar_dias_corridos = record {
+    loop-i = λ now.
+        (fecha_valida now.y now.m now.d ≡ true)
+            × (now.i ≤ now.n)
+            × (ordinal now.y now.m now.d ≡ ordinal now.anio now.mes now.dia + now.i);
+    loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub proximo_habil {𝓁} : proximo_habil-given {𝓁, _}
+proximo_habil = record {
+    loop-i = λ now.
+        (fecha_valida now.anio_act now.mes_act now.dia_act ≡ true)
+            × (now.i ≤ 16)
+            × (ordinal now.anio now.mes now.dia + now.i ≡ ordinal now.anio_act now.mes_act now.dia_act)
+            × (now.i < 16 → ordinal now.anio_act now.mes_act now.dia_act < ordinal_max)
+            × (0 < now.i → habil now.anio_act now.mes_act now.dia_act now.feriados.now ≡ false)
+            × (algun_habil_fuel (ordinal now.anio now.mes now.dia) now.i now.feriados.now ≡ false);
+    loop-i-measure = λ now. 16 - now.i;
+}
+
+abbrev pub sumar_dias_habiles {𝓁} : sumar_dias_habiles-given {𝓁, _}
+sumar_dias_habiles = record {
+    loop-left = λ now.
+        (fecha_valida now.anio_act now.mes_act now.dia_act ≡ true)
+            × (now.left ≤ now.n)
+            × (ordinal now.anio now.mes now.dia + (now.n - now.left) ≤ ordinal now.anio_act now.mes_act now.dia_act)
+            × (ordinal now.anio_act now.mes_act now.dia_act ≤ ordinal now.anio now.mes now.dia + (now.n - now.left) * 16)
+            × (0 < now.left → ordinal now.anio_act now.mes_act now.dia_act + 16 ≤ ordinal_max)
+            × (now.left < now.n → habil now.anio_act now.mes_act now.dia_act now.feriados.now ≡ true);
+    loop-left-measure = λ now. now.left;
+}

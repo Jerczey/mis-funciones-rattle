@@ -1,0 +1,378 @@
+//! Plazos legales: días corridos, días hábiles y días transcurridos.
+//!
+//! El calendario es el gregoriano proléptico, restringido a 1970-01-01 ..= 2100-12-31.
+//! Un feriado se representa como `AAAAMMDD` en un `u32`.
+
+#![targets("x86_64-linux")]
+#![total]
+
+pub const ANIO_MIN: u32 = 1970;
+pub const ANIO_MAX: u32 = 2100;
+pub const MAX_DIAS: u32 = 50_000;
+pub const MAX_HABILES: u32 = 1_000;
+pub const MAX_FERIADOS: usize = 8;
+pub const MAX_SALTO: u32 = 16;
+
+/// Año bisiesto gregoriano: divisible por 4, salvo siglos no divisibles por 400.
+#[total]
+pub fn es_bisiesto(anio: u32) -> bool
+    requires { types.ANIO_MIN ≤ anio × anio ≤ types.ANIO_MAX }
+    ensures {
+        result ≡ specs.bisiesto anio
+            × (result ≡ true
+                ↔ ((anio % 4 ≡ 0 × anio % 100 ≢ 0) ⊎ anio % 400 ≡ 0))
+    }
+{
+    (anio % 4 == 0 && anio % 100 != 0) || anio % 400 == 0
+}
+
+/// Días del mes, con febrero de 28 o 29 según el año.
+#[total]
+pub fn dias_del_mes(anio: u32, mes: u32) -> u32
+    requires {
+        types.ANIO_MIN ≤ anio
+            × anio ≤ types.ANIO_MAX
+            × 1 ≤ mes
+            × mes ≤ 12
+    }
+    ensures {
+        result ≡ specs.dias_del_mes anio mes
+            × 28 ≤ result
+            × result ≤ 31
+            × (mes ≢ 2 → result ≡ specs.dias_mes_comun mes)
+            × (mes ≡ 2 → result ≡ cond (specs.bisiesto anio) 29 28)
+    }
+{
+    if mes == 2 {
+        if es_bisiesto(anio) { 29 } else { 28 }
+    } else if mes == 4 || mes == 6 || mes == 9 || mes == 11 {
+        30
+    } else {
+        31
+    }
+}
+
+/// Fecha civil válida dentro del rango soportado.
+#[total]
+pub fn fecha_valida(anio: u32, mes: u32, dia: u32) -> bool
+    ensures { result ≡ specs.fecha_valida anio mes dia }
+{
+    if anio < ANIO_MIN || anio > ANIO_MAX {
+        false
+    } else if mes < 1 || mes > 12 {
+        false
+    } else if dia < 1 {
+        false
+    } else {
+        dia <= dias_del_mes(anio, mes)
+    }
+}
+
+/// Días desde 1970-01-01. El 1970-01-01 tiene ordinal 0.
+#[total]
+pub fn ordinal(anio: u32, mes: u32, dia: u32) -> u32
+    requires { specs.fecha_valida anio mes dia ≡ true }
+    ensures {
+        result ≡ specs.ordinal anio mes dia
+            × result ≤ types.MAX_DIAS
+    }
+{
+    specs_ordinal(anio, mes, dia)
+}
+
+#[total]
+fn specs_ordinal(anio: u32, mes: u32, dia: u32) -> u32
+    requires { specs.fecha_valida anio mes dia ≡ true }
+    ensures { result ≡ specs.ordinal anio mes dia }
+{
+    let mut dias = 0;
+    let mut y = ANIO_MIN;
+    while y < anio {
+        if es_bisiesto(y) {
+            dias += 366;
+        } else {
+            dias += 365;
+        }
+        y += 1;
+    }
+    let mut m = 1;
+    while m < mes {
+        dias += dias_del_mes(anio, m);
+        m += 1;
+    }
+    dias + (dia - 1)
+}
+
+/// 0 = lunes, 5 = sábado, 6 = domingo. 1970-01-01 fue jueves (3).
+#[total]
+pub fn dia_semana(anio: u32, mes: u32, dia: u32) -> u32
+    requires { specs.fecha_valida anio mes dia ≡ true }
+    ensures {
+        result ≡ (specs.ordinal anio mes dia + 3) % 7
+            × result < 7
+    }
+{
+    (ordinal(anio, mes, dia) + 3) % 7
+}
+
+#[total]
+pub fn es_fin_de_semana(anio: u32, mes: u32, dia: u32) -> bool
+    requires { specs.fecha_valida anio mes dia ≡ true }
+    ensures { result ≡ specs.fin_de_semana anio mes dia }
+{
+    let d = dia_semana(anio, mes, dia);
+    d == 5 || d == 6
+}
+
+#[total]
+fn clave_fecha(anio: u32, mes: u32, dia: u32) -> u32
+    requires { specs.fecha_valida anio mes dia ≡ true }
+    ensures { result ≡ anio * 10000 + mes * 100 + dia }
+{
+    anio * 10000 + mes * 100 + dia
+}
+
+/// Verdadero si la fecha aparece en la lista de feriados.
+#[total]
+pub fn es_feriado(anio: u32, mes: u32, dia: u32, feriados: &[u32]) -> bool
+    requires {
+        specs.fecha_valida anio mes dia ≡ true
+            × length feriados.now ≤ types.MAX_FERIADOS
+    }
+    ensures { result ≡ specs.en_lista (specs.clave anio mes dia) feriados.now }
+{
+    let clave = clave_fecha(anio, mes, dia);
+    let mut i = 0;
+    while i < feriados.len() {
+        if feriados[i] == clave {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Día hábil: fecha válida, no fin de semana y no feriado.
+#[total]
+pub fn es_habil(anio: u32, mes: u32, dia: u32, feriados: &[u32]) -> bool
+    requires { length feriados.now ≤ types.MAX_FERIADOS }
+    ensures { result ≡ specs.habil anio mes dia feriados.now }
+{
+    if !fecha_valida(anio, mes, dia) {
+        false
+    } else if es_fin_de_semana(anio, mes, dia) {
+        false
+    } else {
+        !es_feriado(anio, mes, dia, feriados)
+    }
+}
+
+/// Día civil siguiente. El resultado sigue siendo una fecha válida.
+#[total]
+pub fn dia_siguiente(anio: u32, mes: u32, dia: u32) -> (u32, u32, u32)
+    requires {
+        specs.fecha_valida anio mes dia ≡ true
+            × specs.ordinal anio mes dia < specs.ordinal_max
+    }
+    ensures {
+        specs.fecha_valida result.0 result.1 result.2 ≡ true
+            × specs.ordinal result.0 result.1 result.2 ≡ specs.ordinal anio mes dia + 1
+    }
+{
+    let dim = dias_del_mes(anio, mes);
+    if dia < dim {
+        (anio, mes, dia + 1)
+    } else if mes < 12 {
+        (anio, mes + 1, 1)
+    } else {
+        (anio + 1, 1, 1)
+    }
+}
+
+/// Suma `n` días corridos. El ordinal avanza exactamente `n`.
+#[total]
+pub fn sumar_dias_corridos(anio: u32, mes: u32, dia: u32, n: u32) -> (u32, u32, u32)
+    requires {
+        specs.fecha_valida anio mes dia ≡ true
+            × n ≤ types.MAX_DIAS
+            × specs.ordinal anio mes dia + n ≤ specs.ordinal_max
+    }
+    ensures {
+        specs.fecha_valida result.0 result.1 result.2 ≡ true
+            × specs.ordinal result.0 result.1 result.2 ≡ specs.ordinal anio mes dia + n
+    }
+{
+    let mut y = anio;
+    let mut m = mes;
+    let mut d = dia;
+    let mut i = 0;
+    while i < n {
+        let next = dia_siguiente(y, m, d);
+        y = next.0;
+        m = next.1;
+        d = next.2;
+        i += 1;
+    }
+    (y, m, d)
+}
+
+/// Días corridos transcurridos desde `inicio` hasta `fin`.
+#[total]
+pub fn dias_transcurridos(
+    anio_i: u32,
+    mes_i: u32,
+    dia_i: u32,
+    anio_f: u32,
+    mes_f: u32,
+    dia_f: u32,
+) -> u32
+    requires {
+        specs.fecha_valida anio_i mes_i dia_i ≡ true
+            × specs.fecha_valida anio_f mes_f dia_f ≡ true
+            × specs.ordinal anio_i mes_i dia_i ≤ specs.ordinal anio_f mes_f dia_f
+    }
+    ensures {
+        result ≡ specs.ordinal anio_f mes_f dia_f - specs.ordinal anio_i mes_i dia_i
+            × result ≤ types.MAX_DIAS
+    }
+{
+    ordinal(anio_f, mes_f, dia_f) - ordinal(anio_i, mes_i, dia_i)
+}
+
+/// Aditividad: transcurridos(a,c) = transcurridos(a,b) + transcurridos(b,c).
+#[total]
+pub fn dias_transcurridos_aditivos(
+    anio_a: u32,
+    mes_a: u32,
+    dia_a: u32,
+    anio_b: u32,
+    mes_b: u32,
+    dia_b: u32,
+    anio_c: u32,
+    mes_c: u32,
+    dia_c: u32,
+) -> u32
+    requires {
+        specs.fecha_valida anio_a mes_a dia_a ≡ true
+            × specs.fecha_valida anio_b mes_b dia_b ≡ true
+            × specs.fecha_valida anio_c mes_c dia_c ≡ true
+            × specs.ordinal anio_a mes_a dia_a ≤ specs.ordinal anio_b mes_b dia_b
+            × specs.ordinal anio_b mes_b dia_b ≤ specs.ordinal anio_c mes_c dia_c
+    }
+    ensures {
+        result ≡ specs.ordinal anio_c mes_c dia_c - specs.ordinal anio_a mes_a dia_a
+            × result
+                ≡ (specs.ordinal anio_b mes_b dia_b - specs.ordinal anio_a mes_a dia_a)
+                    + (specs.ordinal anio_c mes_c dia_c - specs.ordinal anio_b mes_b dia_b)
+    }
+{
+    dias_transcurridos(anio_a, mes_a, dia_a, anio_c, mes_c, dia_c)
+}
+
+/// Avanza hasta el próximo día hábil, a lo sumo 16 días civiles.
+#[total]
+pub fn proximo_habil(
+    anio: u32,
+    mes: u32,
+    dia: u32,
+    feriados: &[u32],
+) -> (u32, u32, u32)
+    requires {
+        specs.fecha_valida anio mes dia ≡ true
+            × length feriados.now ≤ types.MAX_FERIADOS
+            × specs.ordinal anio mes dia + types.MAX_SALTO ≤ specs.ordinal_max
+    }
+    ensures {
+        specs.fecha_valida result.0 result.1 result.2 ≡ true
+            × specs.habil result.0 result.1 result.2 feriados.now ≡ true
+            × specs.ordinal anio mes dia < specs.ordinal result.0 result.1 result.2
+            × specs.ordinal result.0 result.1 result.2 ≤ specs.ordinal anio mes dia + types.MAX_SALTO
+    }
+{
+    let mut anio_act = anio;
+    let mut mes_act = mes;
+    let mut dia_act = dia;
+    let mut i = 0u32;
+    while i < MAX_SALTO {
+        let next = dia_siguiente(anio_act, mes_act, dia_act);
+        anio_act = next.0;
+        mes_act = next.1;
+        dia_act = next.2;
+        i += 1;
+        if es_habil(anio_act, mes_act, dia_act, feriados) {
+            return (anio_act, mes_act, dia_act);
+        }
+    }
+    (anio_act, mes_act, dia_act)
+}
+
+/// Suma `n` días hábiles. Con `n = 0` devuelve la fecha de inicio.
+/// Con `n > 0` el resultado es un día hábil y el ordinal avanza al menos `n`.
+#[total]
+pub fn sumar_dias_habiles(
+    anio: u32,
+    mes: u32,
+    dia: u32,
+    n: u32,
+    feriados: &[u32],
+) -> (u32, u32, u32)
+    requires {
+        specs.fecha_valida anio mes dia ≡ true
+            × n ≤ types.MAX_HABILES
+            × length feriados.now ≤ types.MAX_FERIADOS
+            × specs.ordinal anio mes dia + n * types.MAX_SALTO ≤ specs.ordinal_max
+    }
+    ensures {
+        specs.fecha_valida result.0 result.1 result.2 ≡ true
+            × (n ≡ 0 → result.0 ≡ anio × result.1 ≡ mes × result.2 ≡ dia)
+            × (0 < n → specs.habil result.0 result.1 result.2 feriados.now ≡ true)
+            × specs.ordinal anio mes dia + n ≤ specs.ordinal result.0 result.1 result.2
+    }
+{
+    if n == 0 {
+        (anio, mes, dia)
+    } else {
+        let mut anio_act = anio;
+        let mut mes_act = mes;
+        let mut dia_act = dia;
+        let mut left = n;
+        while left > 0 {
+            let next = proximo_habil(anio_act, mes_act, dia_act, feriados);
+            anio_act = next.0;
+            mes_act = next.1;
+            dia_act = next.2;
+            left -= 1;
+        }
+        (anio_act, mes_act, dia_act)
+    }
+}
+
+#[unconfined]
+#[partial]
+fn main() -> u8 {
+    // Escenario genérico, sin datos personales.
+    let feriados = [20260101, 20260501, 20260918, 20260919, 20261225];
+
+    println!("plazos_legales demo");
+    println!("bisiesto_2024={}", es_bisiesto(2024));
+    println!("bisiesto_2025={}", es_bisiesto(2025));
+    println!("bisiesto_2100={}", es_bisiesto(2100));
+    println!("dias_feb_2024={}", dias_del_mes(2024, 2));
+    println!("dias_feb_2025={}", dias_del_mes(2025, 2));
+    println!("valida_2024_02_29={}", fecha_valida(2024, 2, 29));
+    println!("valida_2025_02_29={}", fecha_valida(2025, 2, 29));
+
+    let o = ordinal(2024, 3, 1);
+    println!("ordinal_2024_03_01={}", o);
+    println!("transcurridos_2024_02_28_a_2024_03_01={}", dias_transcurridos(2024, 2, 28, 2024, 3, 1));
+    println!("transcurridos_2025_02_28_a_2025_03_01={}", dias_transcurridos(2025, 2, 28, 2025, 3, 1));
+    println!("transcurridos_2023_12_31_a_2024_01_01={}", dias_transcurridos(2023, 12, 31, 2024, 1, 1));
+
+    let corridos = sumar_dias_corridos(2024, 2, 28, 2);
+    println!("corridos_2024_02_28_mas_2={}-{}-{}", corridos.0, corridos.1, corridos.2);
+
+    let habiles = sumar_dias_habiles(2026, 9, 17, 3, &feriados);
+    println!("habiles_2026_09_17_mas_3={}-{}-{}", habiles.0, habiles.1, habiles.2);
+    println!("resultado_es_habil={}", es_habil(habiles.0, habiles.1, habiles.2, &feriados));
+    0
+}

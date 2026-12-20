@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.plazos_legales.crate.needs use
+    es_feriado-returns-then-feriados-clave-goal, es_feriado-returns-goal,
+    proximo_habil-loop-i-preserved-goal, proximo_habil-returns-goal
+from Rattle.plazos_legales.specs use en_lista, clave, algun_habil_fuel, habil_ord, ordinal, fecha_valida, habil
+from Rattle.plazos_legales.crate.proofs.Ventana use habil_ord_ok, ventana_tiene_habil, or_false, algun_extend
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff, eqb-eq-false_iff
+from native.List use length, get_elem?
+from native.Nat use not-suc-le-zero, le_of_suc-le-suc, zero-lt-suc
+from Prim.Native.Nat use suc-le-suc
+from std.Bool use cond, true, false
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌≢◌
+from std.Option use Option, some, none, some_inj, none-ne-some
+from std.Path use refl, ap, subst, sym, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use Some, None
+
+pub mod Ventana
+
+pub ruleset default_tactic = (auto)
+
+pub en_lista_hit : (xs : List ℕ) (i clave : ℕ) → get_elem? xs i ≡ some clave → en_lista clave xs ≡ true
+en_lista_hit [] i clave h = absurd (none-ne-some clave h)
+en_lista_hit (x ∷ xs) zero clave h =
+    let same : x ≡ clave = (some_inj {a = x} {b = clave}).0 h in
+    grind (same, eqb-eq-true_iff x clave)
+en_lista_hit (x ∷ xs) (suc i) clave h =
+    let rest : en_lista clave xs ≡ true = en_lista_hit xs i clave h in
+    grind (rest, eqb-eq-true_iff x clave)
+
+pub en_lista_miss : (xs : List ℕ) (clave : ℕ) → ((i : ℕ) → i < length xs → get_elem? xs i ≢ some clave) → en_lista clave xs ≡ false
+en_lista_miss [] clave _ = refl
+en_lista_miss (x ∷ xs) clave miss =
+    let x_ne : x ≢ clave = λ eq. miss 0 (zero-lt-suc (length xs)) (ap some eq) in
+    let tail : (i : ℕ) → i < length xs → get_elem? xs i ≢ some clave =
+        λ i hi. miss (suc i) (suc-le-suc hi) in
+    let rest : en_lista clave xs ≡ false = en_lista_miss xs clave tail in
+    grind (x_ne, rest, eqb-eq-false_iff x clave)
+
+pub es_feriado-returns-then-feriados-clave {𝓁} : es_feriado-returns-then-feriados-clave-goal {𝓁}
+es_feriado-returns-then-feriados-clave known =
+    let hit : get_elem? known.args.feriados.now known.loop-i.i ≡ some known.clave_fecha-clave.result =
+        grind_qf (known.element-feriados.is, known.if-feriados-clave.is) in
+    let listed : en_lista known.clave_fecha-clave.result known.args.feriados.now ≡ true =
+        en_lista_hit known.args.feriados.now known.loop-i.i known.clave_fecha-clave.result hit in
+    grind (listed, known.clave_fecha-clave.ensures.value)
+
+pub es_feriado-returns {𝓁} : es_feriado-returns-goal {𝓁}
+es_feriado-returns known =
+    let same_len : known.loop-i.i ≡ length known.args.feriados.now = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let miss : (i : ℕ) → i < length known.args.feriados.now → get_elem? known.args.feriados.now i ≢ some known.clave_fecha-clave.result =
+        λ i hi. known.loop-i.invariant.1 i (rw same_len hi) in
+    let listed : en_lista known.clave_fecha-clave.result known.args.feriados.now ≡ false =
+        en_lista_miss known.args.feriados.now known.clave_fecha-clave.result miss in
+    grind (listed, known.clave_fecha-clave.ensures.value)
+
+pub proximo_habil-loop-i-preserved {𝓁} : proximo_habil-loop-i-preserved-goal {𝓁}
+proximo_habil-loop-i-preserved known =
+    let next = known.dia_siguiente-next.ensures.value in
+    let valid_next = next.0 in
+    let ord_next = next.1 in
+    let i_next : known.i.result ≡ known.loop-i.i + 1 = known.i.is in
+    let ord_start = known.loop-i.invariant.2 in
+    let not_habil : habil known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 known.args.feriados.now ≡ false = grind (known.if-es_habil.is, known.es_habil.ensures.value) in
+    let habil_eq : habil_ord (ordinal known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2) known.args.feriados.now ≡ habil known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 known.args.feriados.now =
+        habil_ord_ok known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 known.args.feriados.now valid_next in
+    let not_ord : habil_ord (ordinal known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2) known.args.feriados.now ≡ false = habil_eq ∙ not_habil in
+    let ord_is : ordinal known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 ≡ ordinal known.args.anio known.args.mes known.args.dia + known.loop-i.i + 1 = grind (ord_next, ord_start) in
+    let day : habil_ord (ordinal known.args.anio known.args.mes known.args.dia + known.loop-i.i + 1) known.args.feriados.now ≡ false =
+        subst (λ n. habil_ord n known.args.feriados.now ≡ false) ord_is not_ord in
+    let extended = algun_extend (ordinal known.args.anio known.args.mes known.args.dia) known.loop-i.i known.args.feriados.now known.loop-i.invariant.5 day in
+    let i_le : known.i.result ≤ 16 = omega (known.loop-i-test.is, i_next) in
+    let ord_eq : ordinal known.args.anio known.args.mes known.args.dia + known.i.result ≡ ordinal known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 =
+        grind (ord_start, ord_next, i_next) in
+    let room : known.i.result < 16 → ordinal known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 < 47846 =
+        λ lt. omega (lt, ord_eq, known.requires) in
+    let miss : 0 < known.i.result → habil known.dia_siguiente-next.result.0 known.dia_siguiente-next.result.1 known.dia_siguiente-next.result.2 known.args.feriados.now ≡ false =
+        λ _. not_habil in
+    let window : algun_habil_fuel (ordinal known.args.anio known.args.mes known.args.dia) known.i.result known.args.feriados.now ≡ false =
+        let suc_eq : suc known.loop-i.i ≡ known.loop-i.i + 1 = omega in
+        let ext' = subst (λ n. algun_habil_fuel (ordinal known.args.anio known.args.mes known.args.dia) n known.args.feriados.now ≡ false) suc_eq extended in
+        subst (λ n. algun_habil_fuel (ordinal known.args.anio known.args.mes known.args.dia) n known.args.feriados.now ≡ false) (sym i_next) ext' in
+    (valid_next, i_le, ord_eq, room, miss, window)
+
+pub proximo_habil-returns {𝓁} : proximo_habil-returns-goal {𝓁}
+proximo_habil-returns known =
+    let i16 : known.loop-i.i ≡ 16 = omega (known.loop-i.invariant.1, known.loop-i-test.is) in
+    let none : algun_habil_fuel (ordinal known.args.anio known.args.mes known.args.dia) 16 known.args.feriados.now ≡ false =
+        subst (λ n. algun_habil_fuel (ordinal known.args.anio known.args.mes known.args.dia) n known.args.feriados.now ≡ false) i16 known.loop-i.invariant.5 in
+    let yes = ventana_tiene_habil (ordinal known.args.anio known.args.mes known.args.dia) known.args.feriados.now (omega known.requires) (omega known.requires) in
+    absurd (grind (none, yes))
+
